@@ -1,0 +1,30 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-breathesafe}
+      POSTGRES_USER: ${POSTGRES_USER:-breathesafe}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    ports: ["5432:5432"]
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  backend:
+    build: ./apps/backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-breathesafe}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-breathesafe}
+      JWT_SECRET: ${JWT_SECRET:-change-this-in-local-env}
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+  frontend:
+    build: ./apps/frontend
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports: ["3000:3000"]
+    depends_on: [backend]
+volumes:
+  postgres_data:

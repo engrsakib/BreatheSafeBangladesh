@@ -1,0 +1,10 @@
+.env
+.next
+node_modules
+__pycache__
+.venv
+*.pyc
+*.ipynb_checkpoints
+
+# Downloaded datasets and local dataset metadata
+dataset/

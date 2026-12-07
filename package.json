@@ -1,0 +1,10 @@
+{
+  "name": "breathesafe-bangladesh",
+  "private": true,
+  "packageManager": "pnpm@10.12.4",
+  "scripts": {
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  }
+}
