@@ -9,3 +9,4 @@ __pycache__
 
 # Downloaded datasets and local dataset metadata
 dataset/
+plan/

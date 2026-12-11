@@ -52,12 +52,12 @@ docker compose up --build
 
 ## Local URLs
 
-- Frontend: http://localhost:3000
-- Admin dashboard: http://localhost:3000/admin
-- API root: http://localhost:8000
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-- Health: http://localhost:8000/api/v1/health
+- User web: http://localhost:3005
+- Admin dashboard: http://localhost:3006/admin
+- API root: http://localhost:4000
+- Swagger UI: http://localhost:4000/docs
+- ReDoc: http://localhost:4000/redoc
+- Health: http://localhost:4000/api/v1/health
 
 ## API
 
@@ -97,3 +97,48 @@ pnpm docker:up
 ```
 
 The backend startup logs print the frontend, admin and Swagger URLs.
+
+## ML model portfolio — Version 2
+
+The product will train and compare nine models using the same leakage-safe feature pipeline:
+
+1. Persistence baseline
+2. LightGBM regression
+3. LightGBM AQI classifier
+4. Random Forest
+5. GRU
+6. LSTM
+7. TCN
+8. Temporal Fusion Transformer
+9. STGCN/DCRNN for multi-city forecasting
+
+The dashboard will let a user choose a model and compare multiple predictions, risk categories, confidence spread and ensemble output. Model artifacts are stored outside Git under `model/artifacts/<model_name>/`.
+
+## Kaggle GPU training
+
+Use Kaggle for GPU-heavy training while keeping the canonical code in this repository.
+
+1. Open a Kaggle Notebook and enable `GPU T4` or `P100`.
+2. Upload the harmonized training Parquet files and the project training code.
+3. Run the common training entry point for all nine model configurations.
+4. Save one artifact folder per model with the model file, scaler, feature schema, label encoder and `metrics.json`.
+5. Download the Kaggle Notebook Output into `model/artifacts/`.
+6. Run the unseen CAMS-BD test separately; do not use it for feature selection or tuning.
+
+Expected artifact layout:
+
+```text
+model/artifacts/
+├── lightgbm_regressor/
+├── lightgbm_classifier/
+├── random_forest/
+├── gru/
+├── lstm/
+├── tcn/
+├── temporal_fusion_transformer/
+└── stgcn/
+```
+
+The notebook is for experiments and reporting. Cleaning, harmonization and feature engineering remain reusable project code so local Docker inference and Kaggle training use the same transformations.
+
+The implementation will use clear project-specific code and documentation that the project owner can review and explain. It will not make misleading authorship or concealment claims.

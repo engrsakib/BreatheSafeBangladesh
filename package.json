@@ -3,6 +3,7 @@
   "private": true,
   "packageManager": "pnpm@10.12.4",
   "scripts": {
+    "dev": "pnpm --dir apps/frontend dev",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f"
