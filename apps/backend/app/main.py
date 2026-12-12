@@ -5,9 +5,18 @@ load_dotenv()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
 from app.modules.health.controllers import router as health_router
 from app.modules.locations.controllers import router as locations_router
 from app.modules.auth.controllers import router as auth_router
+from app.core.model_artifacts import ArtifactLoader, configured_artifact_dir
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    loader = ArtifactLoader(configured_artifact_dir())
+    loader.load()
+    application.state.artifact_loader = loader
+    yield
 
 cors_origins = [
     origin.strip()
@@ -15,7 +24,7 @@ cors_origins = [
     if origin.strip()
 ]
 
-app = FastAPI(title="BreatheSafe Bangladesh API", version="0.1.0")
+app = FastAPI(title="BreatheSafe Bangladesh API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(locations_router, prefix="/api/v1")

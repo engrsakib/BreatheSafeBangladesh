@@ -35,7 +35,15 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://:change-redis-me@redis:6379/0}
       JWT_SECRET: ${JWT_SECRET:-change-this-in-local-env}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3005,http://localhost:3006}
+      MODEL_ARTIFACT_DIR: ${MODEL_ARTIFACT_DIR:-/app/model-artifacts/production_model}
+    volumes:
+      - ./results/breathesafe_outputs/production_model:/app/model-artifacts/production_model:ro
     ports: ["${API_PORT:-4000}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }

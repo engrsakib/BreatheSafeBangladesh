@@ -5,3 +5,8 @@ asyncpg==0.30.0
 alembic==1.14.0
 pydantic-settings==2.7.1
 python-dotenv==1.0.1
+lightgbm==4.5.0
+joblib==1.4.2
+pandas==2.2.3
+numpy==2.2.1
+scikit-learn==1.6.1
