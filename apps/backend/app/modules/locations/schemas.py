@@ -1,3 +1,4 @@
+from datetime import datetime
 from pydantic import BaseModel, Field
 class LocationCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
@@ -7,3 +8,31 @@ class LocationCreate(BaseModel):
 class LocationResponse(LocationCreate):
     id: int
     model_config = {"from_attributes": True}
+
+class SavedLocationRequest(BaseModel):
+    location_id: int
+
+class SavedLocationResponse(BaseModel):
+    location: LocationResponse
+    saved: bool = True
+
+class AirQualityResponse(BaseModel):
+    location_id: int
+    aqi: float
+    category: str
+    pm25: float
+    observed_at: datetime
+    source: str
+
+class ForecastItem(BaseModel):
+    valid_at: datetime
+    aqi: float
+    pm25: float
+    category: str
+
+class ForecastResponse(BaseModel):
+    location_id: int
+    generated_at: datetime
+    model: str
+    model_version: str
+    items: list[ForecastItem]

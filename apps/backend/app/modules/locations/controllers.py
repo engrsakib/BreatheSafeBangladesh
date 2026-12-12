@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from datetime import datetime, timedelta, timezone
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
-from app.models import Location
-from .schemas import LocationCreate, LocationResponse
+from app.models import AirQualityReading, Location, SavedLocation
+from app.modules.auth.dependencies import get_current_session, require_admin
+from .schemas import AirQualityResponse, ForecastItem, ForecastResponse, LocationCreate, LocationResponse, SavedLocationRequest, SavedLocationResponse
 
 router = APIRouter(prefix="/locations", tags=["locations"])
 @router.get("", response_model=list[LocationResponse])
@@ -11,6 +13,47 @@ async def list_locations(city: str | None = None, db: AsyncSession = Depends(get
     query = select(Location).order_by(Location.name)
     if city: query = query.where(Location.city.ilike(f"%{city}%"))
     return (await db.execute(query)).scalars().all()
-@router.post("", response_model=LocationResponse, status_code=201)
+@router.post("", response_model=LocationResponse, status_code=201, dependencies=[Depends(require_admin)])
 async def create_location(payload: LocationCreate, db: AsyncSession = Depends(get_db)):
     location = Location(**payload.model_dump()); db.add(location); await db.commit(); await db.refresh(location); return location
+
+@router.put("/me", response_model=SavedLocationResponse)
+async def save_location(payload: SavedLocationRequest, current=Depends(get_current_session), db: AsyncSession = Depends(get_db)):
+    user = current[1]
+    location = await db.get(Location, payload.location_id)
+    if not location:
+        raise HTTPException(status_code=404, detail="Location not found")
+    saved = (await db.execute(select(SavedLocation).where(SavedLocation.user_id == user.id, SavedLocation.location_id == location.id))).scalars().first()
+    if not saved:
+        saved = SavedLocation(user_id=user.id, location_id=location.id, is_default=True)
+        db.add(saved); await db.commit()
+    return SavedLocationResponse(location=location)
+
+@router.get("/me/saved", response_model=list[LocationResponse])
+async def saved_locations(current=Depends(get_current_session), db: AsyncSession = Depends(get_db)):
+    query = select(Location).join(SavedLocation, SavedLocation.location_id == Location.id).where(SavedLocation.user_id == current[1].id).order_by(Location.name)
+    return (await db.execute(query)).scalars().all()
+
+@router.delete("/me/{location_id}", status_code=204)
+async def remove_saved_location(location_id: int, current=Depends(get_current_session), db: AsyncSession = Depends(get_db)):
+    await db.execute(delete(SavedLocation).where(SavedLocation.user_id == current[1].id, SavedLocation.location_id == location_id))
+    await db.commit()
+
+@router.get("/{location_id}/air-quality/current", response_model=AirQualityResponse)
+async def current_air_quality(location_id: int, db: AsyncSession = Depends(get_db)):
+    reading = (await db.execute(select(AirQualityReading).where(AirQualityReading.location_id == location_id).order_by(AirQualityReading.recorded_at.desc()))).scalars().first()
+    if not reading:
+        raise HTTPException(status_code=404, detail="Air quality reading not found")
+    category = "Good" if reading.aqi <= 50 else "Moderate" if reading.aqi <= 100 else "Unhealthy for sensitive groups" if reading.aqi <= 150 else "Unhealthy"
+    return AirQualityResponse(location_id=location_id, aqi=reading.aqi, category=category, pm25=reading.pm25, observed_at=reading.recorded_at, source="seeded reading")
+
+@router.get("/{location_id}/forecast", response_model=ForecastResponse)
+async def forecast(location_id: int, hours: int = 6, db: AsyncSession = Depends(get_db)):
+    reading = (await db.execute(select(AirQualityReading).where(AirQualityReading.location_id == location_id).order_by(AirQualityReading.recorded_at.desc()))).scalars().first()
+    if not reading:
+        raise HTTPException(status_code=404, detail="Forecast unavailable for this location")
+    hours = max(1, min(hours, 24))
+    now = datetime.now(timezone.utc)
+    category = "Good" if reading.aqi <= 50 else "Moderate" if reading.aqi <= 100 else "Unhealthy for sensitive groups" if reading.aqi <= 150 else "Unhealthy"
+    items = [ForecastItem(valid_at=now + timedelta(hours=index), aqi=reading.aqi, pm25=reading.pm25, category=category) for index in range(1, hours + 1)]
+    return ForecastResponse(location_id=location_id, generated_at=now, model="Persistence baseline", model_version="seeded-v1", items=items)
