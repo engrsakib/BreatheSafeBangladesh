@@ -1,5 +1,6 @@
 'use client';
 import './dashboard.css';
+import './dashboard-overrides.css';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
