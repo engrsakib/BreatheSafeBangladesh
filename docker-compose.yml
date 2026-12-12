@@ -24,6 +24,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+  ollama:
+    image: ollama/ollama:latest
+    ports: ["${OLLAMA_PORT:-11434}:11434"]
+    volumes: ["ollama_data:/root/.ollama"]
   backend:
     build: ./apps/backend
     environment:
@@ -51,3 +55,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  ollama_data:

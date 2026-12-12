@@ -44,11 +44,17 @@ The root `.env` is local-only and ignored by Git. Change `POSTGRES_PASSWORD` and
 ## Commands
 
 ```powershell
+pnpm dev            # run user web on 3005 and admin on 3006
+pnpm build          # production build for the frontend
+pnpm infra:up       # start only Postgres/pgvector, Redis and Ollama
+pnpm ollama:pull    # download the free llama3.2:3b local model
 pnpm docker:up       # build and start all services
 pnpm docker:down     # stop services, keep database volume
 pnpm docker:logs     # follow logs
 docker compose up --build
 ```
+
+For the local-development architecture, keep web/admin running with `pnpm dev` and start only infrastructure with `pnpm infra:up`. Ollama is available at `http://localhost:11434`; the default free local model is `llama3.2:3b`. PostgreSQL uses pgvector for the RAG retrieval store.
 
 ## Local URLs
 

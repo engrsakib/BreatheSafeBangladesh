@@ -3,9 +3,18 @@
   "private": true,
   "packageManager": "pnpm@10.12.4",
   "scripts": {
-    "dev": "pnpm --dir apps/frontend dev",
+    "dev": "concurrently --names WEB,ADMIN --prefix-colors green,magenta \"pnpm --dir apps/frontend exec next dev -p 3005\" \"pnpm --dir apps/frontend exec next dev -p 3006\"",
+    "dev:web": "pnpm --dir apps/frontend exec next dev -p 3005",
+    "dev:admin": "pnpm --dir apps/frontend exec next dev -p 3006",
+    "build": "pnpm --dir apps/frontend build",
+    "infra:up": "docker compose up -d db redis ollama",
+    "infra:down": "docker compose stop db redis ollama",
+    "ollama:pull": "docker compose exec ollama ollama pull llama3.2:3b",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f"
+  },
+  "devDependencies": {
+    "concurrently": "9.1.2"
   }
 }
