@@ -47,7 +47,6 @@ The root `.env` is local-only and ignored by Git. Change `POSTGRES_PASSWORD` and
 pnpm dev            # run user web on 3005 and admin on 3006
 pnpm build          # production build for the frontend
 pnpm infra:up       # start only Postgres/pgvector, Redis and Ollama
-pnpm ollama:pull    # download the free llama3.2:3b local model
 pnpm docker:up       # build and start all services
 pnpm docker:down     # stop services, keep database volume
 pnpm docker:logs     # follow logs

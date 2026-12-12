@@ -1,10 +1,13 @@
 from datetime import datetime, timedelta, timezone
+import math
+import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.models import AirQualityReading, Location, SavedLocation
 from app.modules.auth.dependencies import get_current_session, require_admin
+from app.modules.predictions.dependencies import get_artifact
 from .schemas import AirQualityResponse, ForecastItem, ForecastResponse, LocationCreate, LocationResponse, SavedLocationRequest, SavedLocationResponse
 
 router = APIRouter(prefix="/locations", tags=["locations"])
@@ -48,12 +51,16 @@ async def current_air_quality(location_id: int, db: AsyncSession = Depends(get_d
     return AirQualityResponse(location_id=location_id, aqi=reading.aqi, category=category, pm25=reading.pm25, observed_at=reading.recorded_at, source="seeded reading")
 
 @router.get("/{location_id}/forecast", response_model=ForecastResponse)
-async def forecast(location_id: int, hours: int = 6, db: AsyncSession = Depends(get_db)):
+async def forecast(location_id: int, hours: int = 6, db: AsyncSession = Depends(get_db), artifact=Depends(get_artifact)):
     reading = (await db.execute(select(AirQualityReading).where(AirQualityReading.location_id == location_id).order_by(AirQualityReading.recorded_at.desc()))).scalars().first()
     if not reading:
         raise HTTPException(status_code=404, detail="Forecast unavailable for this location")
     hours = max(1, min(hours, 24))
     now = datetime.now(timezone.utc)
+    location = await db.get(Location, location_id)
+    row = {feature: None for feature in artifact.features}
+    row.update({"location_id": location.id, "latitude": location.latitude, "longitude": location.longitude, "pm25": reading.pm25, "aqi": reading.aqi, "hour": now.hour, "day_of_week": now.weekday(), "month": now.month, "hour_sin": math.sin(2 * math.pi * now.hour / 24), "hour_cos": math.cos(2 * math.pi * now.hour / 24), "pm25_lag_1": reading.pm25, "pm25_lag_3": reading.pm25, "pm25_roll_6": reading.pm25})
+    prediction = float(artifact.predict(pd.DataFrame([row]))[0])
     category = "Good" if reading.aqi <= 50 else "Moderate" if reading.aqi <= 100 else "Unhealthy for sensitive groups" if reading.aqi <= 150 else "Unhealthy"
-    items = [ForecastItem(valid_at=now + timedelta(hours=index), aqi=reading.aqi, pm25=reading.pm25, category=category) for index in range(1, hours + 1)]
-    return ForecastResponse(location_id=location_id, generated_at=now, model="Persistence baseline", model_version="seeded-v1", items=items)
+    items = [ForecastItem(valid_at=now + timedelta(hours=index), aqi=reading.aqi, pm25=prediction, category=category) for index in range(1, hours + 1)]
+    return ForecastResponse(location_id=location_id, generated_at=now, model=artifact.status.model, model_version=artifact.status.model_version, items=items)

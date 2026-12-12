@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from app.modules.health.controllers import router as health_router
 from app.modules.locations.controllers import router as locations_router
 from app.modules.auth.controllers import router as auth_router
+from app.modules.predictions.controllers import router as predictions_router
 from app.core.model_artifacts import ArtifactLoader, configured_artifact_dir
 
 @asynccontextmanager
@@ -29,6 +30,7 @@ app.add_middleware(CORSMiddleware, allow_origins=cors_origins, allow_credentials
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(locations_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(predictions_router, prefix="/api/v1")
 
 @app.get("/", include_in_schema=False)
 async def root():
