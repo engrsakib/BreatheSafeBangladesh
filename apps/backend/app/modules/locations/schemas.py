@@ -23,6 +23,10 @@ class AirQualityResponse(BaseModel):
     pm25: float
     observed_at: datetime
     source: str
+    unit: str = "µg/m³"
+    freshness: str
+    model: str | None = None
+    model_version: str | None = None
 
 class ForecastItem(BaseModel):
     valid_at: datetime

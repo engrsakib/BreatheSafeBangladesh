@@ -48,7 +48,10 @@ async def current_air_quality(location_id: int, db: AsyncSession = Depends(get_d
     if not reading:
         raise HTTPException(status_code=404, detail="Air quality reading not found")
     category = "Good" if reading.aqi <= 50 else "Moderate" if reading.aqi <= 100 else "Unhealthy for sensitive groups" if reading.aqi <= 150 else "Unhealthy"
-    return AirQualityResponse(location_id=location_id, aqi=reading.aqi, category=category, pm25=reading.pm25, observed_at=reading.recorded_at, source="seeded reading")
+    observed_at = reading.recorded_at.replace(tzinfo=timezone.utc) if reading.recorded_at.tzinfo is None else reading.recorded_at
+    age_minutes = max(0, (datetime.now(timezone.utc) - observed_at).total_seconds() / 60)
+    freshness = "fresh" if age_minutes <= 60 else "stale" if age_minutes <= 360 else "unavailable"
+    return AirQualityResponse(location_id=location_id, aqi=reading.aqi, category=category, pm25=reading.pm25, observed_at=observed_at, source="seeded reading", freshness=freshness)
 
 @router.get("/{location_id}/forecast", response_model=ForecastResponse)
 async def forecast(location_id: int, hours: int = 6, db: AsyncSession = Depends(get_db), artifact=Depends(get_artifact)):
