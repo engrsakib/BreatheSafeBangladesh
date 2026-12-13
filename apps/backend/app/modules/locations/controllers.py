@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import math
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
@@ -13,6 +13,7 @@ from .schemas import AirQualityResponse, ForecastItem, ForecastResponse, Locatio
 from .live_data import fetch_live_air_quality
 from .freshness import as_utc, classify_freshness
 from app.modules.predictions.logging import log_prediction
+from app.core.model_registry import ModelSelectionError, get_registry
 from .history import legacy_router as legacy_history_router, router as history_router
 from .ingestion import router as ingestion_router
 from .comparison import router as comparison_router
@@ -100,7 +101,7 @@ async def current_air_quality(location_id: int, db: AsyncSession = Depends(get_d
     return AirQualityResponse(location_id=location_id, aqi=live["aqi"], category=category, pm25=live["pm25"], observed_at=observed_at, source=live["source"], freshness=freshness)
 
 @router.get("/{location_id}/forecast", response_model=ForecastResponse)
-async def forecast(location_id: int, hours: int = 6, db: AsyncSession = Depends(get_db), artifact=Depends(get_artifact)):
+async def forecast(location_id: int, hours: int = 6, model: str | None = Query(default=None), db: AsyncSession = Depends(get_db), artifact=Depends(get_artifact), registry=Depends(get_registry)):
     reading = (await db.execute(select(AirQualityReading).where(AirQualityReading.location_id == location_id).order_by(AirQualityReading.recorded_at.desc()))).scalars().first()
     location = await db.get(Location, location_id)
     if not location:
@@ -114,7 +115,9 @@ async def forecast(location_id: int, hours: int = 6, db: AsyncSession = Depends(
         current_pm25, current_aqi = live["pm25"], live["aqi"]
     hours = max(1, min(hours, 24))
     now = datetime.now(timezone.utc)
-    row = {feature: None for feature in artifact.features}
+    selected = registry.resolve(model)
+    features = artifact.features
+    row = {feature: None for feature in features}
     row.update({"location_id": location.id, "latitude": location.latitude, "longitude": location.longitude, "pm25": current_pm25, "aqi": current_aqi, "hour": now.hour, "day_of_week": now.weekday(), "month": now.month, "hour_sin": math.sin(2 * math.pi * now.hour / 24), "hour_cos": math.cos(2 * math.pi * now.hour / 24), "pm25_lag_1": current_pm25, "pm25_lag_3": current_pm25, "pm25_roll_6": current_pm25})
     items = []
     for index in range(1, hours + 1):
@@ -124,8 +127,12 @@ async def forecast(location_id: int, hours: int = 6, db: AsyncSession = Depends(
         row["month"] = forecast_time.month
         row["hour_sin"] = math.sin(2 * math.pi * forecast_time.hour / 24)
         row["hour_cos"] = math.cos(2 * math.pi * forecast_time.hour / 24)
-        prediction = float(artifact.predict(pd.DataFrame([row]))[0])
+        try:
+            values, selected = registry.predict(model, pd.DataFrame([row]))
+        except ModelSelectionError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        prediction = float(values[0])
         forecast_aqi = _pm25_to_aqi(prediction)
-        await log_prediction(db, prediction_type="forecast", location_id=location_id, data_timestamp=now, generated_at=now, prediction=prediction, horizon="next_hour", forecast_step=index, model=artifact.status.model, model_version=artifact.status.model_version, target=artifact.status.target)
+        await log_prediction(db, prediction_type="forecast", location_id=location_id, data_timestamp=now, generated_at=now, prediction=prediction, horizon="next_hour", forecast_step=index, model=selected.name, model_version=selected.version, target=artifact.status.target)
         items.append(ForecastItem(valid_at=forecast_time, aqi=forecast_aqi, pm25=prediction, category=_aqi_category(forecast_aqi)))
-    return ForecastResponse(location_id=location_id, generated_at=now, model=artifact.status.model, model_version=artifact.status.model_version, items=items)
+    return ForecastResponse(location_id=location_id, generated_at=now, model=selected.name, model_version=selected.version, items=items)

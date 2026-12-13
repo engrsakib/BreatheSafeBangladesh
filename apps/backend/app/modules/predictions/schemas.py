@@ -6,6 +6,7 @@ class HourlyPredictionRequest(BaseModel):
     location_id: int
     data_timestamp: datetime
     features: dict[str, float | None] = Field(default_factory=dict)
+    model: str | None = Field(default=None, min_length=1, max_length=40)
 
 
 class PredictionResponse(BaseModel):
