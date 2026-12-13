@@ -10,9 +10,13 @@ from app.modules.auth.dependencies import get_current_session, require_admin
 from app.modules.predictions.dependencies import get_artifact
 from .schemas import AirQualityResponse, ForecastItem, ForecastResponse, LocationCreate, LocationResponse, SavedLocationRequest, SavedLocationResponse
 from .live_data import fetch_live_air_quality
+from .freshness import as_utc, classify_freshness
 from app.modules.predictions.logging import log_prediction
+from .history import legacy_router as legacy_history_router, router as history_router
 
 router = APIRouter(prefix="/locations", tags=["locations"])
+router.include_router(history_router)
+router.include_router(legacy_history_router)
 
 def _pm25_to_aqi(pm25: float) -> float:
     value = max(0.0, min(float(pm25), 500.4))
@@ -78,11 +82,10 @@ async def current_air_quality(location_id: int, db: AsyncSession = Depends(get_d
         if not live:
             raise HTTPException(status_code=503, detail="Live air-quality data is temporarily unavailable")
     category = _aqi_category(live["aqi"])
-    observed_at = live["recorded_at"].replace(tzinfo=timezone.utc) if live["recorded_at"].tzinfo is None else live["recorded_at"]
-    age_minutes = max(0, (datetime.now(timezone.utc) - observed_at).total_seconds() / 60)
-    if age_minutes > 360:
+    observed_at = as_utc(live["recorded_at"])
+    freshness = classify_freshness(observed_at, datetime.now(timezone.utc))
+    if freshness is None:
         raise HTTPException(status_code=503, detail={"status": "unavailable", "reason": "air_quality_data_too_old", "observed_at": observed_at})
-    freshness = "fresh" if age_minutes <= 60 else "stale"
     return AirQualityResponse(location_id=location_id, aqi=live["aqi"], category=category, pm25=live["pm25"], observed_at=observed_at, source=live["source"], freshness=freshness)
 
 @router.get("/{location_id}/forecast", response_model=ForecastResponse)

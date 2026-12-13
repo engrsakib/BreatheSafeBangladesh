@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, JSON, CheckConstraint, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, JSON, CheckConstraint, Index, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase): pass
@@ -59,6 +59,24 @@ class AirQualityReading(Base):
     aqi: Mapped[float] = mapped_column(Float)
     pm25: Mapped[float] = mapped_column(Float)
     recorded_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class HistoricalAQIReading(Base):
+    __tablename__ = "historical_aqi_readings"
+    __table_args__ = (
+        UniqueConstraint("location_id", "observed_at", "source", name="uq_historical_aqi_location_time_source"),
+        Index("ix_historical_aqi_location_observed_at", "location_id", "observed_at"),
+        Index("ix_historical_aqi_observed_at", "observed_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    location_id: Mapped[int] = mapped_column(ForeignKey("locations.id", ondelete="CASCADE"), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    aqi: Mapped[float] = mapped_column(Float, nullable=False)
+    pm25: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pm10: Mapped[float | None] = mapped_column(Float, nullable=True)
+    source: Mapped[str] = mapped_column(String(80), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class PredictionLog(Base):
