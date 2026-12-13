@@ -5,7 +5,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --default-timeout=300 --retries=8 --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 COPY app ./app
 COPY alembic.ini .
 COPY migrations ./migrations

@@ -16,7 +16,6 @@ from app.modules.subscriptions.controllers import router as subscriptions_router
 from app.core.model_artifacts import ArtifactLoader, configured_artifact_dir
 from app.core.model_registry import ModelRegistry
 from app.core.research_model_registry import ResearchModelRegistry
-from app.core.research_model_registry import ResearchModelRegistry
 from app.modules.rag.routes import router as rag_router
 
 @asynccontextmanager
@@ -24,13 +23,10 @@ async def lifespan(application: FastAPI):
     loader = ArtifactLoader(configured_artifact_dir())
     loader.load()
     application.state.artifact_loader = loader
-    application.state.model_registry = ModelRegistry(loader)
     research_registry = ResearchModelRegistry()
     research_registry.load_all()
     application.state.research_model_registry = research_registry
-    research_registry = ResearchModelRegistry()
-    research_registry.load_all()
-    application.state.research_model_registry = research_registry
+    application.state.model_registry = ModelRegistry(loader, research_registry)
     yield
 
 cors_origins = [

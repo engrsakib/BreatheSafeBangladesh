@@ -8,9 +8,11 @@ from typing import Any
 
 import joblib
 import pandas as pd
+import numpy as np
 from fastapi import HTTPException, Request
 
 from app.core.model_artifacts import ArtifactLoader, ArtifactValidationError
+from app.core.research_model_registry import FEATURE_SCHEMA
 
 
 class ModelSelectionError(ValueError):
@@ -30,8 +32,9 @@ class RegisteredModel:
 class ModelRegistry:
     """The single allow-list for prediction models exposed by the API."""
 
-    def __init__(self, production: ArtifactLoader):
+    def __init__(self, production: ArtifactLoader, research=None):
         self.production = production
+        self.research = research
         root = Path(os.getenv("MODEL_RESEARCH_DIR", "results/breathesafe_outputs/all_models"))
         self.root = root if root.is_absolute() else Path.cwd() / root
         self._models = self._discover()
@@ -61,6 +64,11 @@ class ModelRegistry:
         if name not in self._models:
             raise ModelSelectionError(f"Unknown model '{name}'. Choose one of: {', '.join(self.names())}")
         model = self._models[name]
+        if self.research is not None and name != "lightgbm":
+            status = self.research.get(name)
+            if status.status != "ready":
+                raise ModelSelectionError(f"Model '{name}' is unavailable: {status.error or status.status}")
+            return RegisteredModel(name, "research", "available", status.version or "research")
         if model.status == "unavailable":
             raise ModelSelectionError(f"Model '{name}' is unavailable: {model.reason}")
         if model.reason:
@@ -71,6 +79,16 @@ class ModelRegistry:
         model = self.resolve(requested)
         if model.name == "lightgbm":
             return self.production.predict(frame), model
+        if self.research is not None and model.name in {"random_forest", "gru", "lstm", "tcn"}:
+            status = self.research.get(model.name)
+            loaded = self.research._models.get(model.name)
+            if loaded is None or status.status != "ready":
+                raise ModelSelectionError(f"Model '{model.name}' is not ready: {status.error or status.status}")
+            if model.name == "random_forest":
+                values = loaded.predict(frame.loc[:, list(FEATURE_SCHEMA)])
+            else:
+                values = loaded.predict(np.repeat(frame.loc[:, list(FEATURE_SCHEMA)].to_numpy(dtype=np.float32)[None, :, :], loaded.sequence_length, axis=1))
+            return values, model
         if model.name == "random_forest":
             if model.artifact_path is None:
                 raise ModelSelectionError("Random Forest artifact is unavailable")
@@ -86,6 +104,13 @@ class ModelRegistry:
             except Exception as exc:
                 raise ModelSelectionError(f"Could not run research model '{model.name}': {exc}") from exc
             return output, model
+        if self.research is not None and model.name in {"gru", "lstm", "tcn"}:
+            loader = self.research._models.get(model.name)
+            if loader is None:
+                raise ModelSelectionError(f"Model '{model.name}' is not loaded")
+            values = frame.loc[:, loader.features].to_numpy(dtype=np.float32)
+            sequence = np.repeat(values[None, :, :], loader.sequence_length, axis=1)
+            return loader.predict(sequence), model
         raise ModelSelectionError(f"Model '{model.name}' has no inference adapter")
 
 

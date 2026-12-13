@@ -20,7 +20,7 @@ type Forecast = { generated_at: string; model: string; model_version: string; it
 type HistoryPoint = { recorded_at: string; aqi: number; pm25: number | null };
 type Point = { latitude: number; longitude: number } | null;
 
-function formatTime(value: string) { return new Date(value).toLocaleString('en-BD', { dateStyle: 'medium', timeStyle: 'short' }); }
+function formatTime(value: string) { return new Date(value).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
 
 export default function DashboardClient() {
   const [locations, setLocations] = useState<Location[]>([]);
@@ -36,6 +36,7 @@ export default function DashboardClient() {
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [selectedModel, setSelectedModel] = useState('lightgbm');
 
   useEffect(() => {
     let live = true;
@@ -66,7 +67,7 @@ export default function DashboardClient() {
     (async () => {
       setRefreshing(true); setError(''); setHistoryError('');
       try {
-        const [air, next, historyResponse] = await Promise.all([fetch(`${API}/api/v1/locations/${selected}/air-quality/current`, init), fetch(`${API}/api/v1/locations/${selected}/forecast?hours=6`, init), fetch(`${API}/api/v1/locations/${selected}/air-quality/history?hours=24`, init)]);
+        const [air, next, historyResponse] = await Promise.all([fetch(`${API}/api/v1/locations/${selected}/air-quality/current`, init), fetch(`${API}/api/v1/locations/${selected}/forecast?hours=6&model=${encodeURIComponent(selectedModel)}`, init), fetch(`${API}/api/v1/locations/${selected}/air-quality/history?hours=24`, init)]);
         if (!live) return;
         if (air.ok) setAqi(await air.json()); else setError('Current air-quality data is temporarily unavailable.');
         if (next.ok) setForecast(await next.json()); else setError((current) => current || 'Forecast data is temporarily unavailable.');
@@ -76,7 +77,7 @@ export default function DashboardClient() {
       finally { if (live) setRefreshing(false); }
     })();
     return () => { live = false; };
-  }, [selected, refreshKey]);
+  }, [selected, refreshKey, selectedModel]);
 
   async function savePoint() {
     if (!point) return; setSaving(true);
@@ -101,7 +102,7 @@ export default function DashboardClient() {
     <section className="dashboard-overview"><div className="location-card"><div className="card-kicker">Selected location</div><h2>{location?.name || 'Choose a location'}</h2><select className="input location-select" value={selected} onChange={(event) => setSelected(event.target.value)} aria-label="Selected location"><option value="">Choose a saved location</option>{locations.map((item) => <option key={item.id} value={item.id}>{item.name}, {item.city}</option>)}</select><button className="btn btn-light" onClick={() => setRefreshKey((value) => value + 1)} disabled={!selected || refreshing}>{refreshing ? 'Refreshing...' : 'Refresh location'}</button><div className="location-meta">{location && `${location.latitude.toFixed(4)}° N · ${location.longitude.toFixed(4)}° E`}</div></div><div className="aqi-card">{aqi ? <><div className="aqi-card-top"><span>Current AQI</span><span className={`status-dot status-${aqi.freshness}`}>{aqi.freshness}</span></div><strong>{Math.round(aqi.aqi)}</strong><div className="aqi-category">{aqi.category}</div><div className="aqi-details">PM2.5 {aqi.pm25} {aqi.unit}<br />{aqi.source} · observed {formatTime(aqi.observed_at)}</div></> : <><span>Current AQI</span><strong>—</strong><div className="aqi-category">No current reading</div><div className="aqi-details">Choose a location with available observations.</div></>}</div></section>
     <section className="picker-section"><div className="section-heading-inline"><div><span className="eyebrow">Location picker</span><h2>Choose and pin a place</h2><p>Search, select a district or উপজেলা, then pin only when ready.</p></div>{point && <button className="btn btn-primary" onClick={savePoint} disabled={saving}>{saving ? 'Saving...' : 'Save this pin'}</button>}</div><div className="picker-layout"><LocationPicker value={point} onChange={setPoint} /><div className="picker-side"><span className="card-kicker">Preview</span><strong>{point ? 'Ready to pin' : 'No pin selected'}</strong><p>{point ? 'Press Save this pin to add it to your workspace.' : 'Search or choose an area on the map first.'}</p></div></div></section>
     <HistoricalAirChart points={history} currentAqi={aqi?.aqi} currentPm25={aqi?.pm25} loading={refreshing} error={historyError} />
-    <section className="forecast-section"><div className="section-heading-inline"><div><span className="eyebrow">Next six hours</span><h2>Forecast, with context</h2><p>Compare the first forecast step with the latest observation; later steps show direction, not a guarantee.</p></div>{forecast && <span className="model-chip">{forecast.model} · {forecast.model_version}</span>}</div>{forecast ? <><div className="forecast-provenance"><span>Generated {formatTime(forecast.generated_at)}</span><span>Source: production model artifact</span>{forecastDelta !== null && <strong>{forecastDelta === 0 ? 'First step is steady' : `${forecastDelta > 0 ? '+' : ''}${forecastDelta} AQI vs current`}</strong>}</div><div className="forecast-row">{forecast.items.map((item) => <div className="forecast-item" key={item.valid_at}><small>{new Date(item.valid_at).toLocaleTimeString('en-BD', { hour: 'numeric' })}</small><strong>{Math.round(item.aqi)}</strong><span className="tag">{item.category}</span><small>{item.pm25.toFixed(1)} µg/m³</small></div>)}</div></> : <div className="empty-forecast"><strong>Forecast unavailable</strong><span>There is no verified forecast for this location right now.</span></div>}</section>
+    <section className="forecast-section"><div className="section-heading-inline"><div><span className="eyebrow">Next six hours</span><h2>Forecast, with context</h2><p>Compare the first forecast step with the latest observation; later steps show direction, not a guarantee.</p></div><div className="forecast-model-control"><label htmlFor="forecast-model">Forecast model</label><select id="forecast-model" className="model-select" value={selectedModel} onChange={event=>setSelectedModel(event.target.value)}><option value="lightgbm">LightGBM · production</option><option value="random_forest">Random Forest · research</option><option value="gru">GRU · research</option><option value="lstm">LSTM · research</option><option value="tcn">TCN · research</option></select>{forecast && <span className="model-chip">{forecast.model} · {forecast.model_version}</span>}</div></div>{forecast ? <><div className="forecast-provenance"><span>Generated {formatTime(forecast.generated_at)}</span><span>Source: {forecast.model === 'lightgbm' ? 'production model artifact' : 'validated research artifact'}</span>{forecastDelta !== null && <strong>{forecastDelta === 0 ? 'First step is steady' : `${forecastDelta > 0 ? '+' : ''}${forecastDelta} AQI vs current`}</strong>}</div><div className="forecast-row">{forecast.items.map((item) => <div className="forecast-item" key={item.valid_at}><small>{new Date(item.valid_at).toLocaleTimeString('en-BD', { hour: 'numeric' })}</small><strong>{Math.round(item.aqi)}</strong><span className="tag">{item.category}</span><small>{item.pm25.toFixed(1)} µg/m³</small></div>)}</div></> : <div className="empty-forecast"><strong>Forecast unavailable</strong><span>There is no verified forecast for this location right now.</span></div>}</section>
     <footer className="dashboard-footer"><span>Signed in as {role}</span><nav aria-label="Dashboard footer navigation"><Link href="/about">How it works</Link><Link href="/learn">Air quality school</Link><Link href="/">Back home</Link></nav></footer>
   </div></main>;
 }
