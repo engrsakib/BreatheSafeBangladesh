@@ -29,7 +29,7 @@ async def rag_health(db: AsyncSession = Depends(get_db)):
 async def rag_query(payload: QueryInput, db: AsyncSession = Depends(get_db), _=Depends(require_guest)):
     client = OllamaClient()
     if not await client.health():
-        raise HTTPException(status_code=503, detail={"status": "unavailable", "reason": "ollama_unavailable"})
+        return {"answer": "No reliable source found right now. The knowledge service is temporarily offline.", "model": None, "citations": [], "status": "unavailable"}
     try:
         answer, chunks, model = await answer_question(db, payload.question, client)
     except RAGUnavailable as exc:

@@ -13,7 +13,7 @@
     "typecheck": "pnpm --dir apps/frontend typecheck",
     "infra:up": "docker compose up -d db redis",
     "infra:down": "docker compose stop db redis",
-    "docker:up": "docker compose up --build -d && docker compose run --rm backend alembic upgrade head && docker compose ps",
+    "docker:up": "docker compose up --build -d && docker compose exec ollama ollama pull llama3.2:3b && docker compose exec ollama ollama pull nomic-embed-text && docker compose run --rm backend alembic upgrade head && docker compose ps",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f"
   },

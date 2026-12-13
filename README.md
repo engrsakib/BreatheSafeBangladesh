@@ -54,7 +54,13 @@ The command builds the stack, starts services, applies migrations and prints sta
 - User web: http://localhost:3005
 - Admin dashboard: http://localhost:3006/admin
 - API docs: http://localhost:4010/docs
+- ReDoc: http://localhost:4010/redoc
+- OpenAPI schema: http://localhost:4010/openapi.json
 - Readiness: http://localhost:4010/api/v1/health/ready
+
+Open `/docs` to test every API interactively. For protected endpoints, first call
+`POST /api/v1/auth/guest` or `POST /api/v1/auth/guest/login`; Swagger keeps the
+HTTP-only session cookie for subsequent requests in the same browser.
 
 ```powershell
 pnpm.cmd docker:logs
