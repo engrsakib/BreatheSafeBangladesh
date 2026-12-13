@@ -1,149 +1,121 @@
 # BreatheSafe Bangladesh
 
-Air-quality intelligence for schools and clinics in Bangladesh. This Docker-first monorepo starts from the project root.
+Bangladesh-focused air-quality intelligence for families, schools, clinics and workplaces. BreatheSafe combines current observations, historical context and explainable short-horizon forecasts for safer daily decisions.
 
-## Technology stack
+## Developer
+
+**Md. Nazmus Sakib**
+Founder and Lead Developer
+[engrsakib.com](https://engrsakib.com)
+
+## Product promise
+
+```text
+Choose a location → Current AQI → Next-hour forecast
+→ Risk explanation → Action recommendation → Alerts
+```
+
+Measured values, provider data, ML predictions and historical context are kept separate. BreatheSafe is not a government warning replacement and does not provide medical diagnosis.
+
+## Technology
 
 | Layer | Technology |
 |---|---|
-| Web and admin UI | Next.js 15, React 19, TypeScript |
-| API | FastAPI, Uvicorn, Python 3.12 |
-| Data access | SQLAlchemy 2 async ORM, asyncpg |
-| Database | PostgreSQL 16 with pgvector image |
+| User/Admin web | Next.js 15, React 19, TypeScript |
+| API | FastAPI, Uvicorn, Pydantic |
+| Database | PostgreSQL 16, pgvector, async SQLAlchemy |
 | Migrations | Alembic |
-| Configuration | Pydantic settings and `.env` |
+| Cache | Redis |
+| ML | LightGBM production; RF/GRU/LSTM/TCN research models |
+| Knowledge assistant | Ollama + pgvector |
 | Infrastructure | Docker Compose |
-| ML workspace | Jupyter Notebook scaffold |
 
-## Repository structure
+## Repository
 
 ```text
-apps/frontend/         Next.js user UI and /admin dashboard
-apps/backend/          FastAPI, models, migrations and seed
-model/                 AQI modelling notebook
-docker-compose.yml     Root-level complete local stack
-package.json           Root commands
+apps/frontend/       Next.js user web and admin dashboard
+apps/backend/        FastAPI, models, routes and migrations
+model/               Training, preprocessing and inference modules
+results/             Local datasets and model artifacts; not committed
+BUSINESS_PLAN.md     Customer, revenue, pilot and safety plan
+docker-compose.yml   Production-like local stack
 ```
 
-## Requirements
-
-- Docker Desktop with Compose
-- Node.js 22+ and pnpm 10+
-
-## Run
+## Docker runbook
 
 ```powershell
 cd "E:\@AIML\project\BreatheSafeBangladesh"
 copy .env.example .env
-pnpm install
-pnpm docker:up
+pnpm.cmd docker:up
 ```
 
-The root `.env` is local-only and ignored by Git. Change `POSTGRES_PASSWORD` and `JWT_SECRET` outside local development.
-
-## Commands
-
-```powershell
-pnpm dev            # run user web on 3005 and admin on 3006
-pnpm build          # production build for the frontend
-pnpm infra:up       # start only Postgres/pgvector, Redis and Ollama
-pnpm docker:up       # build and start all services
-pnpm docker:down     # stop services, keep database volume
-pnpm docker:logs     # follow logs
-docker compose up --build
-```
-
-For the local-development architecture, keep web/admin running with `pnpm dev` and start only infrastructure with `pnpm infra:up`. Ollama is available at `http://localhost:11434`; the default free local model is `llama3.2:3b`. PostgreSQL uses pgvector for the RAG retrieval store.
-
-## Local URLs
+The command builds the stack, starts services, applies migrations and prints status.
 
 - User web: http://localhost:3005
 - Admin dashboard: http://localhost:3006/admin
-- API root: http://localhost:4000
-- Swagger UI: http://localhost:4000/docs
-- ReDoc: http://localhost:4000/redoc
-- Health: http://localhost:4000/api/v1/health
+- API docs: http://localhost:4010/docs
+- Readiness: http://localhost:4010/api/v1/health/ready
 
-## API
+```powershell
+pnpm.cmd docker:logs
+pnpm.cmd docker:down
+docker compose ps
+docker compose run --rm backend alembic upgrade head
+```
+
+Do not run local `pnpm dev` while Docker owns ports 3005 and 3006.
+
+## Environment
+
+```env
+API_PORT=4010
+WEB_PORT=3005
+ADMIN_PORT=3006
+NEXT_PUBLIC_API_URL=http://localhost:4010
+MODEL_ARTIFACT_DIR=/app/model-artifacts/production_model
+```
+
+Keep `.env`, API keys, session secrets and model artifacts out of Git.
+
+## Model policy
+
+LightGBM is the default production model. Random Forest, GRU, LSTM and TCN are research models exposed only after artifact, feature-order, preprocessing and smoke validation. Persistence is a baseline. An unavailable selected model must return an explicit error; it must never silently fall back to another model.
+
+## Core API
 
 ```text
-GET  /api/v1/health
+GET  /api/v1/health/ready
+POST /api/v1/auth/guest
+POST /api/v1/auth/guest/login
+GET  /api/v1/auth/me
+POST /api/v1/auth/logout
 GET  /api/v1/locations
-GET  /api/v1/locations?city=Dhaka
-POST /api/v1/locations
+GET  /api/v1/locations/{id}/air-quality/current
+GET  /api/v1/locations/{id}/forecast?model=lightgbm&hours=6
+GET  /api/v1/locations/{id}/forecast-comparison
+GET  /api/v1/locations/{id}/air-quality/history
+GET  /api/v1/models/registry
+GET  /api/v1/rag/health
+POST /api/v1/rag/query
 ```
+
+## Trust and safety
+
+Every observation or prediction should expose source, location/station, timestamp, timezone, unit, freshness, model version, horizon, confidence and measured/predicted status. RAG answers require citations and must not invent live measurements, predictions or medical diagnoses.
+
+## Readiness workstreams
+
+Feature construction, confidence/recommendations, authentication hardening, RAG UI, alerts, analytics, admin data-health and QA/Docker release are tracked in [BUSINESS_PLAN.md](BUSINESS_PLAN.md). Payment, real station onboarding, customer interviews and legal approval require external inputs and are not falsely marked complete here.
+
+## Verification
 
 ```powershell
-curl.exe -X POST http://localhost:8000/api/v1/locations `
-  -H "Content-Type: application/json" `
-  -d '{"name":"Gulshan Clinic","city":"Dhaka","latitude":23.79,"longitude":90.41}'
+pnpm.cmd --dir apps/frontend exec tsc --noEmit
+pnpm.cmd build
+docker compose config
+docker compose ps
 ```
 
-## Database and migrations
+The release gate requires migrations, model artifacts, authentication, authorization, API/browser smoke tests and Docker startup to pass together.
 
-The backend runs `alembic upgrade head`, then seeds `users`, `locations` and `air_quality_readings` on startup. Schema changes go through Alembic; `create_all()` is not used.
-
-```powershell
-docker compose exec backend alembic upgrade head
-docker compose exec backend python -m app.seed
-```
-
-## ML notebook
-
-`model/breathe_safe_model.ipynb` contains the dataset contract and planned workflow for harmonisation, leakage-safe splitting, AQI forecasting and external evaluation.
-
-## Troubleshooting
-
-If ports `3000`, `8000` or `5432` are busy, stop the conflicting process or change host ports in the root `docker-compose.yml`. To recreate the local database (deletes its data):
-
-```powershell
-docker compose down -v
-pnpm docker:up
-```
-
-The backend startup logs print the frontend, admin and Swagger URLs.
-
-## ML model portfolio — Version 2
-
-The product will train and compare nine models using the same leakage-safe feature pipeline:
-
-1. Persistence baseline
-2. LightGBM regression
-3. LightGBM AQI classifier
-4. Random Forest
-5. GRU
-6. LSTM
-7. TCN
-8. Temporal Fusion Transformer
-9. STGCN/DCRNN for multi-city forecasting
-
-The dashboard will let a user choose a model and compare multiple predictions, risk categories, confidence spread and ensemble output. Model artifacts are stored outside Git under `model/artifacts/<model_name>/`.
-
-## Kaggle GPU training
-
-Use Kaggle for GPU-heavy training while keeping the canonical code in this repository.
-
-1. Open a Kaggle Notebook and enable `GPU T4` or `P100`.
-2. Upload the harmonized training Parquet files and the project training code.
-3. Run the common training entry point for all nine model configurations.
-4. Save one artifact folder per model with the model file, scaler, feature schema, label encoder and `metrics.json`.
-5. Download the Kaggle Notebook Output into `model/artifacts/`.
-6. Run the unseen CAMS-BD test separately; do not use it for feature selection or tuning.
-
-Expected artifact layout:
-
-```text
-model/artifacts/
-├── lightgbm_regressor/
-├── lightgbm_classifier/
-├── random_forest/
-├── gru/
-├── lstm/
-├── tcn/
-├── temporal_fusion_transformer/
-└── stgcn/
-```
-
-The notebook is for experiments and reporting. Cleaning, harmonization and feature engineering remain reusable project code so local Docker inference and Kaggle training use the same transformations.
-
-The implementation will use clear project-specific code and documentation that the project owner can review and explain. It will not make misleading authorship or concealment claims.
+See [BUSINESS_PLAN.md](BUSINESS_PLAN.md) for customer validation, Dhaka pilot design, pricing, alerts, analytics, safety/legal requirements and rollout.

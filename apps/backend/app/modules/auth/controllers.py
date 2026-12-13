@@ -1,6 +1,7 @@
 import hashlib
 import os
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
@@ -12,6 +13,17 @@ from .schemas import AuthResponse, GuestCodeRequest, GuestCreateResponse, GuestU
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 SESSION_DAYS = 14
+_login_attempts: dict[str, list[float]] = {}
+
+def _allow_login(key: str) -> bool:
+    now = time.time()
+    recent = [stamp for stamp in _login_attempts.get(key, []) if now - stamp < 900]
+    if len(recent) >= 10:
+        _login_attempts[key] = recent
+        return False
+    recent.append(now)
+    _login_attempts[key] = recent
+    return True
 
 def _new_code() -> str:
     return "".join(str(secrets.randbelow(10)) for _ in range(16))
@@ -43,10 +55,12 @@ async def create_guest(response: Response, db: AsyncSession = Depends(get_db)):
 
 @router.post("/guest/login", response_model=AuthResponse)
 async def login_guest(payload: GuestCodeRequest, response: Response, db: AsyncSession = Depends(get_db)):
+    from fastapi import HTTPException
+    if not _allow_login(payload.guest_code[:4]):
+        raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.")
     result = await db.execute(select(GuestCredential, User).join(User, User.id == GuestCredential.user_id).where(GuestCredential.code_hash == _hash(payload.guest_code)))
     row = result.first(); now = datetime.now(timezone.utc)
     if not row or row[0].revoked_at is not None or (row[0].expires_at and row[0].expires_at <= now) or row[1].status != "active":
-        from fastapi import HTTPException
         raise HTTPException(status_code=401, detail="Invalid guest code")
     token = _new_token(); expires = _expiry()
     row[0].last_used_at = now; row[1].last_seen_at = now

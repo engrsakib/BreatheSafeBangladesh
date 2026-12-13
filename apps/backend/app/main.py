@@ -17,6 +17,9 @@ from app.core.model_artifacts import ArtifactLoader, configured_artifact_dir
 from app.core.model_registry import ModelRegistry
 from app.core.research_model_registry import ResearchModelRegistry
 from app.modules.rag.routes import router as rag_router
+from app.modules.analytics.routes import router as analytics_router
+from app.modules.admin_ops.routes import router as admin_ops_router
+from app.modules.alerts.routes import router as alerts_router
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
@@ -45,6 +48,9 @@ app.include_router(predictions_router, prefix="/api/v1")
 app.include_router(models_router, prefix="/api/v1")
 app.include_router(rag_router, prefix="/api/v1")
 app.include_router(subscriptions_router, prefix="/api/v1")
+app.include_router(analytics_router, prefix="/api/v1")
+app.include_router(admin_ops_router, prefix="/api/v1")
+app.include_router(alerts_router, prefix="/api/v1")
 
 @app.get("/", include_in_schema=False)
 async def root():
