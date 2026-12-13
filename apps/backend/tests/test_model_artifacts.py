@@ -4,11 +4,18 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+pytest.importorskip("lightgbm")
+
 from app.core.model_artifacts import ArtifactLoader, ArtifactValidationError, configured_artifact_dir
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 ARTIFACT_DIR = REPO_ROOT / "results" / "breathesafe_outputs" / "production_model"
+
+pytestmark = pytest.mark.skipif(
+    not ARTIFACT_DIR.is_dir(),
+    reason="production artifacts are deployment inputs and are not checked into source control",
+)
 
 
 def test_configured_artifact_dir_discovers_repository_artifacts(monkeypatch):

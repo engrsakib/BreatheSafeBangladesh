@@ -12,7 +12,9 @@ from app.modules.locations.ingestion import router as station_ingestion_router
 from app.modules.auth.controllers import router as auth_router
 from app.modules.predictions.controllers import router as predictions_router
 from app.modules.models.controllers import router as models_router
+from app.modules.subscriptions.controllers import router as subscriptions_router
 from app.core.model_artifacts import ArtifactLoader, configured_artifact_dir
+from app.modules.rag.routes import router as rag_router
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
@@ -35,6 +37,8 @@ app.include_router(station_ingestion_router, prefix="/api/v1/locations")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(predictions_router, prefix="/api/v1")
 app.include_router(models_router, prefix="/api/v1")
+app.include_router(rag_router, prefix="/api/v1")
+app.include_router(subscriptions_router, prefix="/api/v1")
 
 @app.get("/", include_in_schema=False)
 async def root():

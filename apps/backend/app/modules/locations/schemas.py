@@ -41,3 +41,35 @@ class ForecastResponse(BaseModel):
     model: str
     model_version: str
     items: list[ForecastItem]
+
+class ComparisonPoint(BaseModel):
+    source: str
+    status: Literal["available", "unavailable"]
+    value: float | None
+    unit: str
+    observed_at: datetime | None = None
+    generated_at: datetime | None = None
+    model: str | None = None
+    model_version: str | None = None
+    reason: str | None = None
+
+class ForecastComparisonSource(ComparisonPoint):
+    pass
+
+class ComparisonAgreement(BaseModel):
+    status: Literal["available", "unavailable"]
+    compared_sources: int
+    spread: float | None
+    label: Literal["strong", "moderate", "weak"] | None
+
+class ForecastComparisonResponse(BaseModel):
+    location_id: int
+    generated_at: datetime
+    horizon_hours: int
+    observed: ComparisonPoint
+    provider: ComparisonPoint
+    lightgbm: list[ComparisonPoint]
+    persistence: ComparisonPoint
+    agreement: ComparisonAgreement
+    confidence: Literal["high", "medium", "low", "unavailable"]
+    confidence_basis: str

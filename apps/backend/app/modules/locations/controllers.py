@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.models import AirQualityReading, Location, SavedLocation
 from app.modules.auth.dependencies import get_current_session, require_admin
+from app.modules.auth.audit import add_audit_event
 from app.modules.predictions.dependencies import get_artifact
 from .schemas import AirQualityResponse, ForecastItem, ForecastResponse, LocationCreate, LocationResponse, SavedLocationRequest, SavedLocationResponse
 from .live_data import fetch_live_air_quality
@@ -14,11 +15,13 @@ from .freshness import as_utc, classify_freshness
 from app.modules.predictions.logging import log_prediction
 from .history import legacy_router as legacy_history_router, router as history_router
 from .ingestion import router as ingestion_router
+from .comparison import router as comparison_router
 
 router = APIRouter(prefix="/locations", tags=["locations"])
 router.include_router(history_router)
 router.include_router(legacy_history_router)
 router.include_router(ingestion_router)
+router.include_router(comparison_router)
 
 def _pm25_to_aqi(pm25: float) -> float:
     value = max(0.0, min(float(pm25), 500.4))
@@ -35,9 +38,15 @@ async def list_locations(city: str | None = None, db: AsyncSession = Depends(get
     query = select(Location).order_by(Location.name)
     if city: query = query.where(Location.city.ilike(f"%{city}%"))
     return (await db.execute(query)).scalars().all()
-@router.post("", response_model=LocationResponse, status_code=201, dependencies=[Depends(require_admin)])
-async def create_location(payload: LocationCreate, db: AsyncSession = Depends(get_db)):
-    location = Location(**payload.model_dump()); db.add(location); await db.commit(); await db.refresh(location); return location
+@router.post("", response_model=LocationResponse, status_code=201)
+async def create_location(payload: LocationCreate, current=Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    location = Location(**payload.model_dump())
+    db.add(location)
+    await db.flush()
+    add_audit_event(db, current[1], action="location.create", resource_type="location", resource_id=location.id, details={"city": location.city})
+    await db.commit()
+    await db.refresh(location)
+    return location
 
 @router.post("/me/custom", response_model=SavedLocationResponse, status_code=201)
 async def create_custom_location(payload: LocationCreate, current=Depends(get_current_session), db: AsyncSession = Depends(get_db)):

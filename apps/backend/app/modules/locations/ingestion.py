@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_db
 from app.models import AirQualityReading, Location
 from app.modules.auth.dependencies import require_admin
+from app.modules.auth.audit import add_audit_event
 from .station_data import StationProviderError, configured_station_provider
 
 
@@ -30,10 +31,11 @@ class StationIngestionResponse(BaseModel):
     skipped_existing: int
 
 
-@router.post("/station", response_model=StationIngestionResponse, dependencies=[Depends(require_admin)])
+@router.post("/station", response_model=StationIngestionResponse)
 async def ingest_station_data(
     location_id: int,
     payload: StationIngestionRequest,
+    current=Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
     if not await db.get(Location, location_id):
@@ -70,6 +72,14 @@ async def ingest_station_data(
         )
         inserted += 1
     try:
+        add_audit_event(
+            db,
+            current[1],
+            action="station.ingest",
+            resource_type="location",
+            resource_id=location_id,
+            details={"station_id": payload.station_id, "provider": provider.name, "received": len(observations), "inserted": inserted},
+        )
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()

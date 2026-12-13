@@ -19,6 +19,9 @@ jobs:
           cache: pip
           cache-dependency-path: apps/backend/requirements.txt
       - run: python -m pip install -r apps/backend/requirements.txt
+      - run: python -m compileall -q apps/backend/app apps/backend/tests
+      - run: python -m alembic -c alembic.ini heads
+        working-directory: apps/backend
       - run: python -m pytest -q apps/backend/tests
 
   frontend:
