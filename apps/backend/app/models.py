@@ -59,6 +59,9 @@ class AirQualityReading(Base):
     aqi: Mapped[float] = mapped_column(Float)
     pm25: Mapped[float] = mapped_column(Float)
     recorded_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    source_station_id: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    ingested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class HistoricalAQIReading(Base):

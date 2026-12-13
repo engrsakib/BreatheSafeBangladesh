@@ -18,7 +18,7 @@ legacy_router = APIRouter(prefix="/{location_id}/air-quality/history", tags=["lo
 class HistoricalReading(BaseModel):
     recorded_at: datetime = Field(validation_alias="observed_at", serialization_alias="recorded_at")
     aqi: float
-    pm25: float
+    pm25: float | None
 
 
 class AggregateStats(BaseModel):
@@ -92,12 +92,18 @@ async def _aggregate(db: AsyncSession, location_id: int, start: datetime, end: d
 @router.get("", response_model=HistoricalResponse)
 async def historical_air_quality(
     location_id: int,
-    start: datetime,
-    end: datetime,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    hours: int = Query(default=24, ge=1, le=8760),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     db: AsyncSession = Depends(get_db),
 ):
+    if start is None and end is None:
+        end = datetime.now(timezone.utc)
+        start = end - timedelta(hours=hours)
+    elif start is None or end is None:
+        raise HTTPException(status_code=422, detail="start and end must be provided together")
     start, end = _validate_range(start, end)
     if not await db.get(Location, location_id):
         raise HTTPException(status_code=404, detail="Location not found")

@@ -13,10 +13,12 @@ from .live_data import fetch_live_air_quality
 from .freshness import as_utc, classify_freshness
 from app.modules.predictions.logging import log_prediction
 from .history import legacy_router as legacy_history_router, router as history_router
+from .ingestion import router as ingestion_router
 
 router = APIRouter(prefix="/locations", tags=["locations"])
 router.include_router(history_router)
 router.include_router(legacy_history_router)
+router.include_router(ingestion_router)
 
 def _pm25_to_aqi(pm25: float) -> float:
     value = max(0.0, min(float(pm25), 500.4))
