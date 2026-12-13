@@ -115,6 +115,9 @@ class ArtifactLoader:
             actual = getattr(transformer, "n_features_in_", None)
             if actual != expected:
                 raise ArtifactValidationError(f"Feature count mismatch: {name}={actual}, schema={expected}")
+            transformer_features = getattr(transformer, "feature_names_in_", None)
+            if transformer_features is not None and tuple(transformer_features) != self.features:
+                raise ArtifactValidationError(f"Feature order mismatch: {name} and feature_schema.json")
         if not hasattr(self.imputer, "transform") or not hasattr(self.scaler, "transform"):
             raise ArtifactValidationError("Serialized preprocessing objects must expose transform()")
 
@@ -125,7 +128,10 @@ class ArtifactLoader:
             raise ArtifactValidationError(f"model_metadata.json is missing: {', '.join(missing)}")
         if str(self.metadata["model"]).lower() != "lightgbm":
             raise ArtifactValidationError(f"Unsupported production model: {self.metadata['model']}")
-        if list(self.metadata["features"]) != list(self.features):
+        metadata_features = self.metadata["features"]
+        if not isinstance(metadata_features, list) or not all(isinstance(item, str) for item in metadata_features):
+            raise ArtifactValidationError("model_metadata.json features must be a list of strings")
+        if metadata_features != list(self.features):
             raise ArtifactValidationError("Feature order mismatch between model_metadata.json and feature_schema.json")
 
         sample = pd.DataFrame(np.zeros((1, len(self.features))), columns=self.features)
@@ -159,5 +165,11 @@ def configured_artifact_dir() -> Path:
     value = os.getenv("MODEL_ARTIFACT_DIR")
     if value:
         path = Path(value).expanduser()
-        return path if path.is_absolute() else Path(__file__).resolve().parents[4] / path
-    return Path(__file__).resolve().parents[4] / "results" / "breathesafe_outputs" / "production_model"
+        return path if path.is_absolute() else Path.cwd() / path
+
+    relative_artifact_dir = Path("results") / "breathesafe_outputs" / "production_model"
+    for parent in (Path(__file__).resolve().parent, *Path(__file__).resolve().parents):
+        candidate = parent / relative_artifact_dir
+        if candidate.is_dir():
+            return candidate
+    return Path.cwd() / relative_artifact_dir

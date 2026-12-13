@@ -11,6 +11,12 @@ async def fetch_live_air_quality(latitude: float, longitude: float) -> dict | No
             current = response.json().get("current", {})
             if current.get("pm2_5") is None or current.get("us_aqi") is None:
                 return None
-            return {"pm25": float(current["pm2_5"]), "aqi": float(current["us_aqi"]), "recorded_at": datetime.now(timezone.utc), "source": "Open-Meteo CAMS"}
+            observed_at = current.get("time")
+            if not observed_at:
+                return None
+            observed_at = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+            if observed_at.tzinfo is None:
+                observed_at = observed_at.replace(tzinfo=timezone.utc)
+            return {"pm25": float(current["pm2_5"]), "aqi": float(current["us_aqi"]), "recorded_at": observed_at, "source": "Open-Meteo CAMS"}
     except (httpx.HTTPError, ValueError, TypeError):
         return None

@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, JSON, CheckConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase): pass
@@ -59,3 +59,24 @@ class AirQualityReading(Base):
     aqi: Mapped[float] = mapped_column(Float)
     pm25: Mapped[float] = mapped_column(Float)
     recorded_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class PredictionLog(Base):
+    __tablename__ = "prediction_logs"
+    __table_args__ = (
+        CheckConstraint("prediction_type IN ('hourly', 'forecast')", name="ck_prediction_logs_type"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    prediction_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    location_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    data_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    prediction: Mapped[float] = mapped_column(Float, nullable=False)
+    horizon: Mapped[str] = mapped_column(String(40), nullable=False)
+    forecast_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    model: Mapped[str] = mapped_column(String(80), nullable=False)
+    model_version: Mapped[str] = mapped_column(String(120), nullable=False)
+    target: Mapped[str] = mapped_column(String(120), nullable=False)
+    input_features: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

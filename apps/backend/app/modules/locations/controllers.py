@@ -10,6 +10,7 @@ from app.modules.auth.dependencies import get_current_session, require_admin
 from app.modules.predictions.dependencies import get_artifact
 from .schemas import AirQualityResponse, ForecastItem, ForecastResponse, LocationCreate, LocationResponse, SavedLocationRequest, SavedLocationResponse
 from .live_data import fetch_live_air_quality
+from app.modules.predictions.logging import log_prediction
 
 router = APIRouter(prefix="/locations", tags=["locations"])
 
@@ -79,7 +80,9 @@ async def current_air_quality(location_id: int, db: AsyncSession = Depends(get_d
     category = _aqi_category(live["aqi"])
     observed_at = live["recorded_at"].replace(tzinfo=timezone.utc) if live["recorded_at"].tzinfo is None else live["recorded_at"]
     age_minutes = max(0, (datetime.now(timezone.utc) - observed_at).total_seconds() / 60)
-    freshness = "fresh" if age_minutes <= 60 else "stale" if age_minutes <= 360 else "unavailable"
+    if age_minutes > 360:
+        raise HTTPException(status_code=503, detail={"status": "unavailable", "reason": "air_quality_data_too_old", "observed_at": observed_at})
+    freshness = "fresh" if age_minutes <= 60 else "stale"
     return AirQualityResponse(location_id=location_id, aqi=live["aqi"], category=category, pm25=live["pm25"], observed_at=observed_at, source=live["source"], freshness=freshness)
 
 @router.get("/{location_id}/forecast", response_model=ForecastResponse)
@@ -109,5 +112,6 @@ async def forecast(location_id: int, hours: int = 6, db: AsyncSession = Depends(
         row["hour_cos"] = math.cos(2 * math.pi * forecast_time.hour / 24)
         prediction = float(artifact.predict(pd.DataFrame([row]))[0])
         forecast_aqi = _pm25_to_aqi(prediction)
+        await log_prediction(db, prediction_type="forecast", location_id=location_id, data_timestamp=now, generated_at=now, prediction=prediction, horizon="next_hour", forecast_step=index, model=artifact.status.model, model_version=artifact.status.model_version, target=artifact.status.target)
         items.append(ForecastItem(valid_at=forecast_time, aqi=forecast_aqi, pm25=prediction, category=_aqi_category(forecast_aqi)))
     return ForecastResponse(location_id=location_id, generated_at=now, model=artifact.status.model, model_version=artifact.status.model_version, items=items)

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from pydantic import BaseModel, Field
 class LocationCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
@@ -24,7 +25,7 @@ class AirQualityResponse(BaseModel):
     observed_at: datetime
     source: str
     unit: str = "µg/m³"
-    freshness: str
+    freshness: Literal["fresh", "stale"]
     model: str | None = None
     model_version: str | None = None
 
