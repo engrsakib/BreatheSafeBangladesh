@@ -40,19 +40,21 @@ export default function DashboardClient() {
   useEffect(() => {
     let live = true;
     (async () => {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 10000);
       try {
-        const auth = await fetch(`${API}/api/v1/auth/me`, init);
-        if (!auth.ok) { window.location.href = '/login'; return; }
+        const auth = await fetch(`${API}/api/v1/auth/me`, { ...init, signal: controller.signal });
+        if (!auth.ok) { if (live) setLoading(false); window.location.replace('/login'); return; }
         const me = await auth.json();
-        const [all, saved] = await Promise.all([fetch(`${API}/api/v1/locations`, init), fetch(`${API}/api/v1/locations/me/saved`, init)]);
+        const [all, saved] = await Promise.all([fetch(`${API}/api/v1/locations`, { ...init, signal: controller.signal }), fetch(`${API}/api/v1/locations/me/saved`, { ...init, signal: controller.signal })]);
         if (!all.ok || !saved.ok) throw new Error('locations');
         const values = [...new Map([...await all.json(), ...await saved.json()].map((item: Location) => [item.id, item])).values()];
         if (!live) return;
         setRole(me.user.role); setLocations(values);
         const stored = sessionStorage.getItem(KEY) || localStorage.getItem(KEY);
         setSelected([stored, me.saved_location_id?.toString(), values[0]?.id?.toString()].find((id) => id && values.some((item) => String(item.id) === id)) || '');
-      } catch { if (live) setError('Could not connect to the BreatheSafe API. Try again shortly.'); }
-      finally { if (live) setLoading(false); }
+      } catch { if (live) { setError('Could not connect to the BreatheSafe API. Try again shortly.'); setLoading(false); } }
+      finally { window.clearTimeout(timeout); if (live) setLoading(false); }
     })();
     return () => { live = false; };
   }, []);

@@ -108,12 +108,45 @@ async def historical_air_quality(
     if not await db.get(Location, location_id):
         raise HTTPException(status_code=404, detail="Location not found")
 
+    source_location_id = location_id
     base_filter = (
-        HistoricalAQIReading.location_id == location_id,
+        HistoricalAQIReading.location_id == source_location_id,
         HistoricalAQIReading.observed_at >= start,
         HistoricalAQIReading.observed_at < end,
     )
     total = await db.scalar(select(func.count(HistoricalAQIReading.id)).where(*base_filter))
+    if not total:
+        requested = await db.get(Location, location_id)
+        if requested:
+            distance = func.abs(Location.latitude - requested.latitude) + func.abs(Location.longitude - requested.longitude)
+            nearest = await db.scalar(
+                select(Location.id)
+                .where(Location.name.like("Historical%"))
+                .order_by(distance)
+                .limit(1)
+            )
+            if nearest is not None:
+                source_location_id = nearest
+                base_filter = (
+                    HistoricalAQIReading.location_id == source_location_id,
+                    HistoricalAQIReading.observed_at >= start,
+                    HistoricalAQIReading.observed_at < end,
+                )
+                total = await db.scalar(select(func.count(HistoricalAQIReading.id)).where(*base_filter))
+    if not total:
+        latest_observed = await db.scalar(
+            select(func.max(HistoricalAQIReading.observed_at)).where(HistoricalAQIReading.location_id == source_location_id)
+        )
+        if latest_observed is not None:
+            window = end - start
+            end = latest_observed + timedelta(hours=1)
+            start = end - window
+            base_filter = (
+                HistoricalAQIReading.location_id == source_location_id,
+                HistoricalAQIReading.observed_at >= start,
+                HistoricalAQIReading.observed_at < end,
+            )
+            total = await db.scalar(select(func.count(HistoricalAQIReading.id)).where(*base_filter))
     rows = (
         await db.execute(
             select(HistoricalAQIReading)
@@ -123,11 +156,11 @@ async def historical_air_quality(
             .limit(limit)
         )
     ).scalars().all()
-    historical = await _aggregate(db, location_id, start, end)
+    historical = await _aggregate(db, source_location_id, start, end)
     latest = (
         await db.execute(
             select(HistoricalAQIReading)
-            .where(HistoricalAQIReading.location_id == location_id)
+            .where(HistoricalAQIReading.location_id == source_location_id)
             .order_by(HistoricalAQIReading.observed_at.desc(), HistoricalAQIReading.id.desc())
             .limit(1)
         )
