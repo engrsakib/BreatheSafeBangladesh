@@ -2,6 +2,8 @@
 
 Bangladesh-focused air-quality intelligence for families, schools, clinics and workplaces. BreatheSafe combines current observations, historical context and explainable short-horizon forecasts for safer daily decisions.
 
+Repository: [github.com/engrsakib/BreatheSafeBangladesh](https://github.com/engrsakib/BreatheSafeBangladesh)
+
 ## Developer
 
 **Md. Nazmus Sakib**
@@ -37,9 +39,77 @@ apps/frontend/       Next.js user web and admin dashboard
 apps/backend/        FastAPI, models, routes and migrations
 model/               Training, preprocessing and inference modules
 results/             Local datasets and model artifacts; not committed
-BUSINESS_PLAN.md     Customer, revenue, pilot and safety plan
+plan/BUSINESS_PLAN.md Customer, revenue, pilot and safety plan
 docker-compose.yml   Production-like local stack
 ```
+
+## File map
+
+### Frontend
+
+| Responsibility | File |
+|---|---|
+| User dashboard orchestration | [`apps/frontend/components/dashboard-client.tsx`](apps/frontend/components/dashboard-client.tsx) |
+| Location search, district/upazila picker and map | [`apps/frontend/components/location-picker.tsx`](apps/frontend/components/location-picker.tsx) |
+| Historical AQI chart | [`apps/frontend/components/historical-air-chart.tsx`](apps/frontend/components/historical-air-chart.tsx) |
+| RAG knowledge assistant | [`apps/frontend/components/rag-assistant.tsx`](apps/frontend/components/rag-assistant.tsx) |
+| Guest login panel | [`apps/frontend/components/auth-panel.tsx`](apps/frontend/components/auth-panel.tsx) |
+| Admin operations and model comparison UI | [`apps/frontend/components/admin/admin-control-panel.tsx`](apps/frontend/components/admin/admin-control-panel.tsx) |
+| Dashboard layout styles | [`apps/frontend/app/dashboard/dashboard.css`](apps/frontend/app/dashboard/dashboard.css) |
+| Dashboard overrides and assistant styles | [`apps/frontend/app/dashboard/dashboard-overrides.css`](apps/frontend/app/dashboard/dashboard-overrides.css) |
+| Bangladesh curated places | [`apps/frontend/data/bangladesh-places.ts`](apps/frontend/data/bangladesh-places.ts) |
+
+### Backend
+
+| Responsibility | File |
+|---|---|
+| FastAPI application, CORS, routers and Swagger metadata | [`apps/backend/app/main.py`](apps/backend/app/main.py) |
+| SQLAlchemy models | [`apps/backend/app/models.py`](apps/backend/app/models.py) |
+| Async database engine | [`apps/backend/app/db.py`](apps/backend/app/db.py) |
+| Artifact loading and production LightGBM contract | [`apps/backend/app/core/model_artifacts.py`](apps/backend/app/core/model_artifacts.py) |
+| Model selection and inference registry | [`apps/backend/app/core/model_registry.py`](apps/backend/app/core/model_registry.py) |
+| RF/GRU/LSTM/TCN validation registry | [`apps/backend/app/core/research_model_registry.py`](apps/backend/app/core/research_model_registry.py) |
+| Shared feature schema and sequence loaders | [`apps/backend/app/core/sequence_models.py`](apps/backend/app/core/sequence_models.py) |
+| Guest-code auth and session cookies | [`apps/backend/app/modules/auth/controllers.py`](apps/backend/app/modules/auth/controllers.py) |
+| Auth dependencies and admin protection | [`apps/backend/app/modules/auth/dependencies.py`](apps/backend/app/modules/auth/dependencies.py) |
+| Current AQI, forecast and saved locations | [`apps/backend/app/modules/locations/controllers.py`](apps/backend/app/modules/locations/controllers.py) |
+| Historical API and current-vs-history comparison | [`apps/backend/app/modules/locations/history.py`](apps/backend/app/modules/locations/history.py) |
+| Prediction endpoints and logging | [`apps/backend/app/modules/predictions/controllers.py`](apps/backend/app/modules/predictions/controllers.py) |
+| Feature row builder and recommendation score | [`apps/backend/app/modules/predictions/feature_builder.py`](apps/backend/app/modules/predictions/feature_builder.py) |
+| Alert subscriptions | [`apps/backend/app/modules/alerts/routes.py`](apps/backend/app/modules/alerts/routes.py) |
+| Admin analytics | [`apps/backend/app/modules/analytics/routes.py`](apps/backend/app/modules/analytics/routes.py) |
+| Admin data health | [`apps/backend/app/modules/admin_ops/routes.py`](apps/backend/app/modules/admin_ops/routes.py) |
+| Ollama RAG service and citations | [`apps/backend/app/modules/rag/service.py`](apps/backend/app/modules/rag/service.py) |
+| RAG query and admin re-index API | [`apps/backend/app/modules/rag/routes.py`](apps/backend/app/modules/rag/routes.py) |
+| Initial location/admin seed | [`apps/backend/app/seed.py`](apps/backend/app/seed.py) |
+| Default RAG document seed | [`apps/backend/app/seed_rag_documents.py`](apps/backend/app/seed_rag_documents.py) |
+
+### Model package
+
+| Responsibility | File |
+|---|---|
+| Training orchestration | [`model/pipeline.py`](model/pipeline.py) |
+| Dataset loading and harmonisation | [`model/data_loader.py`](model/data_loader.py) |
+| Hourly/daily features and chronological split | [`model/features.py`](model/features.py) |
+| Leakage-safe tabular preprocessing | [`model/preprocessing.py`](model/preprocessing.py) |
+| LightGBM, Random Forest and PyTorch training | [`model/training.py`](model/training.py) |
+| GRU, LSTM and TCN definitions | [`model/torch_models.py`](model/torch_models.py) |
+| Artifact persistence | [`model/artifacts.py`](model/artifacts.py) |
+| CAMS unseen inference | [`model/inference.py`](model/inference.py) |
+| Typed pipeline settings | [`model/config.py`](model/config.py) |
+| Reproducibility and seeding | [`model/reproducibility.py`](model/reproducibility.py) |
+| Modular architecture rules | [`model/ARCHITECTURE.md`](model/ARCHITECTURE.md) |
+
+### Database and tests
+
+| Responsibility | Location |
+|---|---|
+| Alembic migrations | [`apps/backend/migrations/versions`](apps/backend/migrations/versions) |
+| Backend tests | [`apps/backend/tests`](apps/backend/tests) |
+| Frontend API contract tests | [`apps/frontend/tests/api-contract.test.mjs`](apps/frontend/tests/api-contract.test.mjs) |
+| Business and rollout plan | [`plan/BUSINESS_PLAN.md`](plan/BUSINESS_PLAN.md) |
+
+The file map describes ownership, not a claim that every listed workstream is production-complete. External station onboarding, payment processing, customer validation and legal approval remain separate release gates.
 
 ## Docker runbook
 
@@ -111,7 +181,7 @@ Every observation or prediction should expose source, location/station, timestam
 
 ## Readiness workstreams
 
-Feature construction, confidence/recommendations, authentication hardening, RAG UI, alerts, analytics, admin data-health and QA/Docker release are tracked in [BUSINESS_PLAN.md](BUSINESS_PLAN.md). Payment, real station onboarding, customer interviews and legal approval require external inputs and are not falsely marked complete here.
+Feature construction, confidence/recommendations, authentication hardening, RAG UI, alerts, analytics, admin data-health and QA/Docker release are tracked in [plan/BUSINESS_PLAN.md](plan/BUSINESS_PLAN.md). Payment, real station onboarding, customer interviews and legal approval require external inputs and are not falsely marked complete here.
 
 ## Verification
 
@@ -124,4 +194,4 @@ docker compose ps
 
 The release gate requires migrations, model artifacts, authentication, authorization, API/browser smoke tests and Docker startup to pass together.
 
-See [BUSINESS_PLAN.md](BUSINESS_PLAN.md) for customer validation, Dhaka pilot design, pricing, alerts, analytics, safety/legal requirements and rollout.
+See [plan/BUSINESS_PLAN.md](plan/BUSINESS_PLAN.md) for customer validation, Dhaka pilot design, pricing, alerts, analytics, safety/legal requirements and rollout.

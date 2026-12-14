@@ -1,3 +1,3 @@
-from model.config import PipelineConfig
+from .settings import PipelineConfig
 
 __all__ = ["PipelineConfig"]
