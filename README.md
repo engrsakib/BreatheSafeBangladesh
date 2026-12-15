@@ -1,5 +1,20 @@
 # BreatheSafe Bangladesh
 
+<p align="center">
+  <strong>বাংলাদেশের জন্য বুদ্ধিমান Air Quality Intelligence Platform</strong><br />
+  Current AQI · Historical Context · Explainable Forecasts · Safer Decisions
+</p>
+
+<p align="center">
+  <a href="https://github.com/engrsakib/BreatheSafeBangladesh"><img src="https://img.shields.io/badge/status-active-success?style=flat-square" alt="Project status" /></a>
+  <a href="https://github.com/engrsakib/BreatheSafeBangladesh/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License" /></a>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js" alt="Next.js" /></a>
+  <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/FastAPI-API-009688?style=flat-square&logo=fastapi" alt="FastAPI" /></a>
+  <a href="https://www.docker.com/"><img src="https://img.shields.io/badge/Docker-ready-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" /></a>
+</p>
+
+> BreatheSafe Bangladesh helps families, schools, clinics and workplaces understand air quality and make safer daily decisions.
+
 Bangladesh-focused air-quality intelligence for families, schools, clinics and workplaces. BreatheSafe combines current observations, historical context and explainable short-horizon forecasts for safer daily decisions.
 
 Repository: [github.com/engrsakib/BreatheSafeBangladesh](https://github.com/engrsakib/BreatheSafeBangladesh)
@@ -21,6 +36,8 @@ Measured values, provider data, ML predictions and historical context are kept s
 
 ## Technology
 
+<p align="center"><a href="https://skillicons.dev"><img src="https://skillicons.dev/icons?i=nextjs,react,ts,python,fastapi,postgres,redis,docker,git,github&perline=10" alt="Technology icons" /></a></p>
+
 | Layer | Technology |
 |---|---|
 | User/Admin web | Next.js 15, React 19, TypeScript |
@@ -31,6 +48,10 @@ Measured values, provider data, ML predictions and historical context are kept s
 | ML | LightGBM production; RF/GRU/LSTM/TCN research models |
 | Knowledge assistant | Ollama + pgvector |
 | Infrastructure | Docker Compose |
+
+## Open-source contribution
+
+Issues, documentation improvements, tests and feature proposals are welcome. Please keep pull requests focused, add tests where practical, and never commit secrets or private datasets.
 
 ## Repository
 
@@ -195,3 +216,7 @@ docker compose ps
 The release gate requires migrations, model artifacts, authentication, authorization, API/browser smoke tests and Docker startup to pass together.
 
 See [plan/BUSINESS_PLAN.md](plan/BUSINESS_PLAN.md) for customer validation, Dhaka pilot design, pricing, alerts, analytics, safety/legal requirements and rollout.
+
+## License
+
+Released under the [MIT License](LICENSE). A copy is also kept in [`lichance/LICENSE`](lichance/LICENSE).
